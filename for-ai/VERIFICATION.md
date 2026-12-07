@@ -58,6 +58,9 @@ spacing, keyboard focus, and full text when changing this UI. Physical Android
 and iOS behavior still needs verification.
 Native keyboard accordion activation, focus restoration after saving, and
 equal horizontal transport gaps at mobile and desktop sizes also passed.
+Retain a classic service-worker bundle so cached installs can upgrade to
+streaming. Verify an old controlled client can activate the current worker and
+play protected media after a reload.
 
 Run proportionate build, test, lint, type, runtime, visual, device, security,
 and compatibility checks for every affected boundary. Do not run an expensive

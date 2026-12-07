@@ -11,7 +11,17 @@ const vault = new URL('vault/', scope)
 const registered = new Map()
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([...urls])).then(() => self.skipWaiting()))
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName)
+    await Promise.all([...urls].map(async url => {
+      const versioned = new URL(url)
+      versioned.searchParams.set('build', BUILD)
+      const response = await fetch(versioned, { cache: 'reload' })
+      if (!response.ok) throw new Error('Could not cache the updated app.')
+      await cache.put(url, response)
+    }))
+    await self.skipWaiting()
+  })())
 })
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

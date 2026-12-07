@@ -2,6 +2,7 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promi
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
 import { CATALOG_BYTES, CHUNK_BYTES, VAULT_BLOCK_GROUP, unbase64, validId } from '../site/crypto.js'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
@@ -27,11 +28,14 @@ for (const path of await readdir(resolve(dist, 'vendor/pretext'), { recursive: t
 shell.sort()
 const hash = createHash('sha256')
 for (const name of shell) hash.update(await readFile(resolve(dist, name === './' ? 'index.html' : name)))
-const worker = await readFile('site/sw.js', 'utf8')
-await writeFile(resolve(dist, 'sw.js'),
-  'const BUILD = ' + JSON.stringify(hash.digest('hex').slice(0, 16)) + '\n' +
-  'const SHELL = ' + JSON.stringify(shell) + '\n' + worker,
-)
+await build({
+  entryPoints: ['site/sw.js'],
+  outfile: resolve(dist, 'sw.js'),
+  bundle: true,
+  format: 'iife',
+  target: 'es2022',
+  define: { BUILD: JSON.stringify(hash.digest('hex').slice(0, 16)), SHELL: JSON.stringify(shell) },
+})
 await writeFile(resolve(dist, '.nojekyll'), '')
 
 const catalog = await readFile('site/vault/catalog.json', 'utf8').catch(error => {

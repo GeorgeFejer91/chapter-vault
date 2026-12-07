@@ -573,4 +573,4 @@ async function start() {
 
 measureControls()
 start().catch(() => say('Browser storage is unavailable. Open Chapter Vault in a regular browser window.'))
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { type: 'module' }).catch(() => {})
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
