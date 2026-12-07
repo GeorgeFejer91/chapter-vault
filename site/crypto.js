@@ -3,6 +3,9 @@ const decoder = new TextDecoder('utf-8', { fatal: true })
 export const encode = value => encoder.encode(value)
 export const decode = value => decoder.decode(value)
 export const MAX_AUDIO = 48 * 1024 * 1024
+export const CHUNK_BYTES = 2 * 1024 * 1024
+export const CATALOG_BYTES = 256 * 1024
+export const VAULT_BLOCK_GROUP = 16
 export const AUDIO_TYPES = new Map([
   ['.mp3', 'audio/mpeg'], ['.m4a', 'audio/mp4'], ['.m4b', 'audio/mp4'],
   ['.wav', 'audio/wav'], ['.ogg', 'audio/ogg'], ['.opus', 'audio/ogg'],
@@ -46,7 +49,7 @@ export async function seal(key, purpose, plaintext) {
 }
 
 export async function open(key, purpose, wire) {
-  const bytes = new Uint8Array(wire)
+  const bytes = wire instanceof Uint8Array ? wire : new Uint8Array(wire)
   if (bytes.length < nonceLength + 16) throw new Error('Invalid encrypted data.')
   return crypto.subtle.decrypt({
     name: 'AES-GCM', iv: bytes.subarray(0, nonceLength),
@@ -54,8 +57,13 @@ export async function open(key, purpose, wire) {
   }, key, bytes.subarray(nonceLength))
 }
 
-export async function wrap(key, purpose, value) {
-  return base64(await seal(key, purpose, encode(JSON.stringify(value))))
+export async function wrap(key, purpose, value, paddedLength = 0) {
+  const content = encode(JSON.stringify(value))
+  if (paddedLength === 0) return base64(await seal(key, purpose, content))
+  if (content.length > paddedLength) throw new Error('Encrypted catalog exceeds this format’s capacity.')
+  const padded = new Uint8Array(paddedLength).fill(32)
+  padded.set(content)
+  return base64(await seal(key, purpose, padded))
 }
 
 export async function unwrap(key, purpose, ciphertext) {
@@ -75,7 +83,7 @@ export function validateCatalog(catalog) {
   const checkText = value => {
     if (typeof value !== 'string' || value.length > 1024) throw new Error('Invalid catalog title.')
   }
-  if (catalog?.version !== 1 || !Array.isArray(catalog.books)) throw new Error('Unsupported catalog.')
+  if (![1, 2].includes(catalog?.version) || !Array.isArray(catalog.books)) throw new Error('Unsupported catalog.')
   for (const book of catalog.books) {
     checkId(book.id)
     checkText(book.title)
@@ -86,6 +94,14 @@ export function validateCatalog(catalog) {
       checkText(track.title)
       checkText(track.filename)
       if (![...AUDIO_TYPES.values()].includes(track.type)) throw new Error('Unsupported audio type.')
+      if (catalog.version === 2 || track.stream) {
+        const { length, blocks } = track.stream || {}
+        if (!Number.isSafeInteger(length) || length < 1 || length > MAX_AUDIO ||
+            !Array.isArray(blocks) || blocks.length !== Math.ceil(length / CHUNK_BYTES)) {
+          throw new Error('Invalid encrypted media index.')
+        }
+        for (const id of blocks) checkId(id)
+      }
     }
   }
   return catalog

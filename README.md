@@ -7,7 +7,7 @@ A mobile audiobook and podcast player. Unlock a hosted collection or create a de
 ## On your phone
 
 1. Open the link above. Use **Add to Home Screen** in Safari or **Install app** in your browser when available.
-2. Unlock a hosted collection with its passphrase, or choose **Create a device vault**. The first release starts with an empty library.
+2. Unlock a hosted collection with its passphrase, or open a separate device vault.
 3. Under **Audiobooks**, expand **Import audio files** to add files from your phone. Under **Podcasts**, use **Add RSS feed** with an HTTPS address or an RSS/Atom XML file.
 4. **Save offline** stores encrypted audio in the app. **Export file** prepares an ordinary audio file. Select the resulting **Save** link to hand the file to your phone.
 
@@ -48,13 +48,13 @@ git push
 
 For an update with the same passphrase, pack into a fresh output directory and pass the current `site/vault/catalog.json` as the third argument. Once the new pack is built, replace `site/vault` with that directory. Unchanged chapters retain their IDs and saved positions. Changing the passphrase requires a fresh pack and a new download for offline listeners.
 
-The app fetches and authenticates a whole protected chapter before playing it. The encrypted catalog works inside Chapter Vault. Standard RSS podcast apps cannot decrypt it. GitHub Pages has site-size and bandwidth limits. [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+Protected chapters stream in Chapter Vault. The browser requests and authenticates blocks as needed, including when you seek. The encrypted catalog is a Chapter Vault format. GitHub Pages has site-size and bandwidth limits. [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
 
 ## What is encrypted
 
 Titles and file names in a hosted catalog, its audio, and locally stored subscriptions, bookmarks, and offline media use AES-256-GCM. The browser derives the key using PBKDF2-HMAC-SHA-256 with 600,000 iterations and a random salt. Passwords and keys are never sent to the server. Offline media uses IndexedDB. Browser storage can be cleared or evicted. [Browser storage and eviction](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)
 
-The public app shell and ciphertext are downloadable. The passphrase can be guessed against a downloaded copy, so hosted vaults should use a generated random passphrase. Anyone with the passphrase can retain an exported or previously downloaded copy. Keep the GitHub account and deployed app code trusted; whoever can modify the app can change what runs on the unlock page.
+The public app shell and ciphertext are downloadable. Catalogs and blocks are padded, and block names are random. The total padded upload size remains visible. Anyone can test guesses against a downloaded copy, so a randomly generated passphrase offers stronger protection. Listeners can retain an exported or previously downloaded copy. Keep the GitHub account and deployed app code trusted because app changes can affect the unlock page.
 
 ## Design references
 

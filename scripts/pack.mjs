@@ -2,7 +2,8 @@ import { readFile, readdir, stat, mkdir, writeFile, rename, mkdtemp, rm } from '
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { text } from 'node:stream/consumers'
-import { AUDIO_TYPES, MAX_AUDIO, deriveKey, newSalt, seal, wrap, unwrap, validateCatalog } from '../site/crypto.js'
+import { AUDIO_TYPES, CATALOG_BYTES, CHUNK_BYTES, MAX_AUDIO, VAULT_BLOCK_GROUP, deriveKey, newSalt, seal, wrap, unwrap, validateCatalog } from '../site/crypto.js'
+import { chunkPurpose } from '../site/stream.js'
 
 async function pack() {
   const [configFile, output = 'site/vault', previousCatalog] = process.argv.slice(2)
@@ -10,7 +11,7 @@ async function pack() {
     throw new Error('Pipe the vault passphrase to node scripts/pack.mjs <config.json> [output-folder] [previous-catalog.json].')
   }
   const password = (await text(process.stdin)).replace(/\r?\n$/, '')
-  if (password.length < 24 || password.length > 1024) throw new Error('Use a high-entropy passphrase of at least 24 characters.')
+  if (!password || password.length > 1024) throw new Error('Enter a passphrase up to 1024 characters.')
   const config = JSON.parse((await readFile(configFile, 'utf8')).replace(/^\uFEFF/, ''))
   if (!Array.isArray(config.books) || config.books.length === 0) throw new Error('Supply at least one book.')
   const base = path.dirname(path.resolve(configFile))
@@ -29,6 +30,12 @@ async function pack() {
   try {
     await mkdir(path.join(temporary, 'media'))
     const books = []
+    let blockCount = 0
+    const writeBlock = async (id, purpose, plaintext) => {
+      const ciphertext = await seal(key, purpose, plaintext)
+      await writeFile(path.join(temporary, 'media', id + '.bin'), ciphertext, { flag: 'wx' })
+      blockCount++
+    }
     for (const book of config.books) {
       const author = book.author ?? ''
       const priorBook = priorBooks.find(previous => previous.title === book.title && previous.author === author)
@@ -56,15 +63,25 @@ async function pack() {
         const sha256 = createHash('sha256').update(audio).digest('hex')
         const prior = priorBook?.tracks.find(track => track.filename === name && track.sha256 === sha256)
         const id = prior?.id ?? crypto.randomUUID()
-        const ciphertext = await seal(key, 'media:' + id, audio)
-        await writeFile(path.join(temporary, 'media', id + '.bin'), ciphertext, { flag: 'wx' })
-        tracks.push({ id, title, filename: name, type, sha256 })
+        const blocks = []
+        for (let offset = 0; offset < audio.length; offset += CHUNK_BYTES) {
+          const blockId = crypto.randomUUID()
+          const padded = new Uint8Array(CHUNK_BYTES)
+          padded.set(audio.subarray(offset, offset + CHUNK_BYTES))
+          await writeBlock(blockId, chunkPurpose(id, blocks.length, blockId), padded)
+          blocks.push(blockId)
+        }
+        tracks.push({ id, title, filename: name, type, sha256, stream: { length: audio.length, blocks } })
       }
       books.push({ id: priorBook?.id ?? crypto.randomUUID(), title: book.title, author, tracks })
     }
-    const catalog = validateCatalog({ version: 1, books })
-    const ciphertext = await wrap(key, 'catalog', catalog)
-    await writeFile(path.join(temporary, 'catalog.json'), JSON.stringify({ version: 1, salt, ciphertext }) + '\n')
+    while (blockCount % VAULT_BLOCK_GROUP !== 0) {
+      const id = crypto.randomUUID()
+      await writeBlock(id, 'padding:' + id, new Uint8Array(CHUNK_BYTES))
+    }
+    const catalog = validateCatalog({ version: 2, books })
+    const ciphertext = await wrap(key, 'catalog', catalog, CATALOG_BYTES)
+    await writeFile(path.join(temporary, 'catalog.json'), JSON.stringify({ version: 2, salt, ciphertext }) + '\n')
     await rename(temporary, target)
     console.log('Encrypted ' + books.length + ' book(s) in ' + target)
   } finally {

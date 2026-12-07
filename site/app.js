@@ -1,7 +1,8 @@
-import { AUDIO_TYPES, MAX_AUDIO, decode, deriveKey, newSalt, open, seal, unwrap, validateCatalog, wrap } from './crypto.js'
+import { AUDIO_TYPES, CHUNK_BYTES, MAX_AUDIO, decode, deriveKey, newSalt, open, seal, unwrap, validateCatalog, wrap } from './crypto.js'
 import { get, put, remove } from './store.js'
 import { fetchBytes, mediaURL, parseFeed } from './rss.js'
 import { measureControls } from './measure.js'
+import { readChunk } from './stream.js'
 
 const el = id => document.getElementById(id)
 const audio = el('audio')
@@ -10,6 +11,7 @@ const view = el('view')
 const vaultUrl = new URL('./vault/', location.href)
 const emptyState = () => ({ books: [], feeds: [], offline: {}, positions: {}, last: null })
 let hosted, device, session, current, playerBlob
+let streamSelection
 let mode = 'device'
 let playTicket = 0
 let lastProgress = 0
@@ -61,6 +63,16 @@ async function encryptedBytes(owner, track) {
   const saved = await get(assetKey(owner, track))
   if (saved) return saved
   if (track.kind === 'local') throw new Error('This file is missing from this device.')
+  if (track.stream) {
+    const clear = new Uint8Array(track.stream.length)
+    for (let index = 0; index < track.stream.blocks.length; index++) {
+      checkActive(owner)
+      const offset = index * CHUNK_BYTES
+      const block = await readChunk(owner.key, track, index, vaultUrl, owner.stop.signal)
+      clear.set(block.subarray(0, clear.length - offset), offset)
+    }
+    return seal(owner.key, 'media:' + track.id, clear)
+  }
   const encrypted = track.kind === 'hosted'
   const url = encrypted ? new URL('media/' + track.id + '.bin', vaultUrl) : track.src
   const signal = AbortSignal.any([owner.stop.signal, AbortSignal.timeout(90_000)])
@@ -133,18 +145,66 @@ function writeProgress() {
   persist(owner).catch(() => { if (owner === session) say('Playback position could not be saved.') })
 }
 
+function stopStream() {
+  if (!streamSelection) return
+  const { worker, token } = streamSelection
+  streamSelection = null
+  if (worker.state !== 'redundant') worker.postMessage({ kind: 'stream-close', token })
+  const controller = navigator.serviceWorker.controller
+  if (controller && worker !== controller) controller.postMessage({ kind: 'stream-close', token })
+}
+
+async function streamURL(owner, track, ticket) {
+  const worker = navigator.serviceWorker?.controller
+  if (!worker) throw new Error('Reload the app to enable secure streaming.')
+  checkActive(owner)
+  stopStream()
+  const token = crypto.randomUUID()
+  streamSelection = { worker, token, owner, track }
+  const { port1, port2 } = new MessageChannel()
+  try {
+    const ready = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 3500)
+      port1.onmessage = event => {
+        clearTimeout(timer)
+        resolve(event.data === true)
+      }
+      worker.postMessage({ kind: 'stream-register', token }, [port2])
+    })
+    checkActive(owner)
+    if (ticket !== playTicket) return
+    if (!ready) {
+      stopStream()
+      throw new Error('Reload the app to enable secure streaming.')
+    }
+    return new URL('play/' + token, location.href).href
+  } finally { port1.close() }
+}
+
+navigator.serviceWorker?.addEventListener('message', event => {
+  const selection = streamSelection
+  if (event.data?.kind !== 'stream-describe' || event.source !== navigator.serviceWorker.controller ||
+      !selection || session !== selection.owner || event.data.token !== selection.token) return
+  event.ports[0]?.postMessage({ key: selection.owner.key, track: selection.track })
+})
+
 async function play(track) {
   const owner = session
   const ticket = ++playTicket
   const saved = owner.state.offline[track.id]
   let source = track.src
-  if (track.kind !== 'podcast' || saved) {
+  if (track.stream && !saved) {
+    say('Opening encrypted stream…')
+    source = await streamURL(owner, track, ticket)
+    if (ticket !== playTicket) return
+  } else if (track.kind !== 'podcast' || saved) {
     say(saved ? 'Opening offline audio…' : 'Opening encrypted audio…')
     const blob = await audioBlob(owner, track)
     if (ticket !== playTicket) return
     source = URL.createObjectURL(blob)
   }
   checkActive(owner)
+  if (!track.stream || saved) stopStream()
   const previous = playerBlob
   const offset = owner.state.positions[track.id] || 0
   writeProgress()
@@ -377,10 +437,9 @@ function showLock() {
   const enroll = mode === 'device' && !device
   el('lock-title').textContent = enroll ? 'Create a device vault' : 'Unlock your library'
   el('lock-help').textContent = enroll
-    ? 'Choose a passphrase with at least 16 characters for this device.'
+    ? 'Choose a passphrase for this device.'
     : mode === 'hosted' ? 'Enter the passphrase shared by the library owner.' : 'Enter this device’s vault passphrase.'
   el('password').autocomplete = enroll ? 'new-password' : 'current-password'
-  el('password').minLength = enroll ? 16 : 1
   el('unlock').textContent = enroll ? 'Create vault' : 'Unlock'
   el('unlock-form').hidden = false
   el('switch-vault').hidden = !hosted
@@ -393,7 +452,6 @@ async function unlock() {
   input.value = ''
   const enrolling = mode === 'device' && !device
   const record = mode === 'hosted' ? hosted : device
-  if (enrolling && password.length < 16) throw new Error('Use at least 16 characters.')
   const salt = record?.salt ?? newSalt()
   const scope = mode + ':' + salt
   let key
@@ -431,6 +489,7 @@ function lock() {
   const owner = session
   session = null
   owner.stop.abort()
+  stopStream()
   playTicket++
   current = null
   audio.pause()
@@ -505,7 +564,7 @@ async function start() {
     })
     if (response.ok) {
       const candidate = JSON.parse(decode(await fetchBytes(response, 2 * 1024 * 1024)))
-      if (candidate.version === 1 && typeof candidate.salt === 'string' && typeof candidate.ciphertext === 'string') hosted = candidate
+      if ([1, 2].includes(candidate.version) && typeof candidate.salt === 'string' && typeof candidate.ciphertext === 'string') hosted = candidate
     }
   } catch { /* An already opened hosted library can be unlocked offline. */ }
   mode = hosted ? 'hosted' : 'device'
@@ -514,4 +573,4 @@ async function start() {
 
 measureControls()
 start().catch(() => say('Browser storage is unavailable. Open Chapter Vault in a regular browser window.'))
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {})
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { type: 'module' }).catch(() => {})

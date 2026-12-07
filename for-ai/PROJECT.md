@@ -10,7 +10,8 @@ own audio. Chapters preserve playback position on the same device.
 
 - `site/` owns the static PWA. Browser Web Crypto unlocks a hosted or device
   vault. IndexedDB holds encrypted state, audio, and the last opened hosted
-  catalog. The service worker caches public app assets for offline startup.
+  catalog. The service worker caches the app shell and serves authenticated
+  media byte ranges to the unlocked browser player.
 - `scripts/pack.mjs` produces opaque audio objects and an encrypted envelope.
   It runs outside the deployment pipeline with source paths and a passphrase
   supplied locally. `scripts/build.mjs` only publishes the app and validated
@@ -31,16 +32,20 @@ own audio. Chapters preserve playback position on the same device.
   downloads exercised in a browser using a synthetic feed.
 - [x] Mobile reflow and enlarged text checked with the stretch layout.
 - [x] GitHub Actions deployed the initial build. The live HTTPS page served the
-  app, manifest, and service worker. The hosted catalog is empty.
+  app, manifest, and service worker.
+- [x] A local mobile browser test streamed MP3 and AAC, matched exact ranges
+  across a block boundary, and checked a locked playback URL.
 
 Physical-phone installation, background playback and storage behavior still
-need device verification. An actual hosted audiobook only appears after an
-authorized owner packs and publishes it. The initial site publishes no audio.
+need device verification. Hosted media is packed and inspected locally before
+publication.
 
 ## Boundaries
 
 GitHub Pages hosts a public application shell and may host public ciphertext.
-The password unlocks content in the browser. Shared passphrases do not provide
-per-user accounts or revocation of past downloads. Third-party feed hosts can
-block browser fetches. Imported XML supports those subscriptions when the audio
-enclosures can play directly.
+The password unlocks content in the browser. Random block names and padding
+hide filenames, metadata, chapter boundaries, and exact original lengths.
+The public site exposes the total padded upload size. Shared passphrases give
+holders the ability to keep their exported and previously downloaded copies.
+Third-party feed hosts can block browser fetches. Imported XML supports those
+subscriptions when the audio enclosures can play directly.
