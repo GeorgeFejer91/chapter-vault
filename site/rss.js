@@ -1,3 +1,5 @@
+import { AUDIO_TYPES } from './crypto.js'
+
 export function mediaURL(value, base = location.href) {
   if (!value) throw new Error('An HTTPS URL is required.')
   const url = new URL(value, base)
@@ -23,11 +25,15 @@ export function parseFeed(xml, url) {
     const enclosure = [...item.children].find(element => element.localName === 'enclosure' ||
       (element.localName === 'link' && element.getAttribute('rel') === 'enclosure'))
     const link = enclosure?.getAttribute('url') ?? enclosure?.getAttribute('href')
-    const type = enclosure?.getAttribute('type')?.toLowerCase() || 'audio/mpeg'
+    const type = enclosure?.getAttribute('type')?.split(';')[0].trim().toLowerCase() || 'audio/mpeg'
     if (!link || (!type.startsWith('audio/') && type !== 'application/octet-stream')) continue
     let src
     try { src = mediaURL(link, url) } catch { continue }
-    episodes.push({ src, title: titleOf(item) || 'Untitled episode', type })
+    const title = titleOf(item) || 'Untitled episode'
+    const pathSuffix = new URL(src).pathname.match(/\.[a-z0-9]{2,5}$/i)?.[0].toLowerCase()
+    const mimeSuffix = [...AUDIO_TYPES].find(([, mime]) => mime === type)?.[0]
+    const suffix = AUDIO_TYPES.has(pathSuffix) ? pathSuffix : mimeSuffix ?? '.bin'
+    episodes.push({ src, title, type, filename: title + suffix })
   }
   if (!episodes.length) throw new Error('This feed has no supported audio enclosures.')
   return { title: titleOf(channel) || new URL(url).hostname, episodes }

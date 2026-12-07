@@ -30,7 +30,8 @@ own audio. Chapters preserve playback position on the same device.
 - [x] Device enrollment, local import, RSS playback, and encrypted podcast
   downloads exercised in a browser using a synthetic feed.
 - [x] Mobile reflow and enlarged text checked with the stretch layout.
-- [ ] Verify the production Pages URL after the first deployment.
+- [x] GitHub Actions deployed the initial build. The live HTTPS page served the
+  app, manifest, and service worker. The hosted catalog is empty.
 
 Physical-phone installation, background playback and storage behavior still
 need device verification. An actual hosted audiobook only appears after an
