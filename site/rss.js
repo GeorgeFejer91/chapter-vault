@@ -42,7 +42,10 @@ export function parseFeed(xml, url) {
 export async function fetchBytes(response, limit) {
   if (!response.ok || !response.body) throw new Error('Request failed (' + response.status + ').')
   const declared = Number(response.headers.get('content-length'))
-  if (declared > limit) throw new Error('The file exceeds the download size limit.')
+  const encoding = response.headers.get('content-encoding')
+  if ((!encoding || encoding === 'identity') && declared > limit) {
+    throw new Error('The file exceeds the download size limit.')
+  }
   const reader = response.body.getReader()
   const chunks = []
   let size = 0
