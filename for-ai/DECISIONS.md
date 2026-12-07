@@ -16,6 +16,18 @@ to rediscover. Source and tests remain the authority for implementation facts.
   product task must still choose the smallest suitable output structure.
 - Supersedes: None
 
+## D-0002 — A static, password-unlocked library
+
+- Date: 2026-12-07
+- Status: Accepted
+- Decision: Use a public GitHub Pages app shell, local password-derived
+  authenticated encryption, and origin-scoped storage. Use p-cast for the
+  web player reference, Audiobookshelf for chapter organization, and the
+  project-local Uncodixfy Pretext skill for the stretch panel geometry.
+- Consequences: The public site can deliver encrypted collections without
+  a backend. Hosted readers share a vault passphrase, and external RSS hosts
+  control whether their feeds and audio are readable across origins.
+
 ## Record format
 
 For later decisions, add one compact entry with:

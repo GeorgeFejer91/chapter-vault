@@ -12,3 +12,17 @@ Thumbs.db
 *.swp
 *.tmp
 *.log
+
+# Local build products and audio source files
+/node_modules/
+/dist/
+/.packing-*/
+*.mp3
+*.m4a
+*.m4b
+*.wav
+*.ogg
+*.opus
+*.aac
+*.flac
+vault-input.json

@@ -29,6 +29,7 @@ the easiest interpretation.
 | Acceptance criteria, commands, gates, evidence limits | [`VERIFICATION.md`](./VERIFICATION.md) |
 | Session loop, updates, Git publication, handoff | [`WORKFLOW.md`](./WORKFLOW.md) |
 | Why a durable choice was made or superseded | [`DECISIONS.md`](./DECISIONS.md) |
+| Mobile interface, Pretext measurement and accordion geometry | [`uncodixfy-pretext`](./skills/uncodixfy-pretext/SKILL.md) |
 
 Do not read every file by default. Read this router, then only what the current
 task touches.
@@ -54,6 +55,5 @@ leave evidence, blockers, and a concrete next action in that same state owner.
 
 Created: 2026-12-07
 Repository: https://github.com/GeorgeFejer91/chapter-vault
-Visibility at initialization: private
-
-No product stack or output tree is implied by this bootstrap.
+Visibility: public, approved for GitHub Pages on 2026-12-07.
+Product source lives in `site/`. Deployment publishes only the generated `dist/`.

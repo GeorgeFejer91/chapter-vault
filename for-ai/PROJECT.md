@@ -1,57 +1,45 @@
 # Project contract
 
-## Purpose
+Deliver a phone-first, installable audiobook and RSS player. The owner can pack
+an encrypted library offline and publish the resulting catalog and audio
+through GitHub Pages. Listeners can unlock, listen, export ordinary audio, or
+keep encrypted offline copies. They can also add RSS/Atom feeds and import their
+own audio. Chapters preserve playback position on the same device.
 
-A password-unlocked mobile audiobook and podcast player with encrypted hosting and offline storage.
+## Architecture
 
-## Primary goal
+- `site/` owns the static PWA. Browser Web Crypto unlocks a hosted or device
+  vault. IndexedDB holds encrypted state, audio, and the last opened hosted
+  catalog. The service worker caches public app assets for offline startup.
+- `scripts/pack.mjs` produces opaque audio objects and an encrypted envelope.
+  It runs outside the deployment pipeline with source paths and a passphrase
+  supplied locally. `scripts/build.mjs` only publishes the app and validated
+  encrypted-vault paths.
+- `site/style.css` owns the phone layout, including the stretch accordion and
+  flexible action groups. `site/measure.js` uses pinned Pretext for buttons.
+  Accordion panels stay in page flow so long chapter lists remain reachable.
+- `.github/workflows/pages.yml` builds and publishes the generated site from
+  `main`. See [README](../README.md) for the operator workflow.
 
-Deliver the smallest usable result that satisfies the current user request and
-can be verified at its real output surface.
+## Acceptance
 
-## Goal and session continuity
+- [x] Public repository authorized and GitHub Pages configured with HTTPS.
+- [x] Wrong passphrase and tampered ciphertext rejected by crypto checks.
+- [x] In Edge mobile emulation, real synthetic media played and exported
+  byte-for-byte, locked, reloaded offline, and played from encrypted storage.
+- [x] Device enrollment, local import, RSS playback, and encrypted podcast
+  downloads exercised in a browser using a synthetic feed.
+- [x] Mobile reflow and enlarged text checked with the stretch layout.
+- [ ] Verify the production Pages URL after the first deployment.
 
-Overall goal: the purpose above. Product acceptance criteria are **Undecided**
-until the first product task defines observable outcomes.
+Physical-phone installation, background playback and storage behavior still
+need device verification. An actual hosted audiobook only appears after an
+authorized owner packs and publishes it. The initial site publishes no audio.
 
-Resume existing GSD `.planning/` state or the established project checklist.
-Until an execution workflow owns the state, use this small active checklist:
+## Boundaries
 
-- [ ] Define the first product outcome and its acceptance evidence.
-- [ ] Implement the agreed outcome and retain its verification result.
-
-Replace these bootstrap tasks with the agreed product tasks. Before a session
-ends, record the next concrete action, blockers, evidence, and last-observed
-branch/commit/publication state in the canonical task owner. Keep one active
-checklist and do not close the overall goal before its acceptance criteria pass.
-
-## Non-goals
-
-- No speculative framework, service, abstraction, compatibility layer, or
-  deployment system.
-- No second implementation tree or duplicate source of truth.
-- No capability claim without matching evidence.
-
-Add project-specific non-goals only after they prevent a plausible wrong turn.
-
-## Product/control-plane boundary
-
-- Product source and deliverables: outside `for-ai/`; exact roots are
-  **Undecided until the first deliverable selects them**.
-- Agent orchestration and durable project memory: `for-ai/`.
-- Local generated diagnostics and scratch evidence: `.for-ai-local/` (ignored).
-
-## Architecture and ownership
-
-The implementation stack, modules, external contracts, and deployment surface
-are currently **Undecided**. Once selected, record only the top-level ownership
-map here and route detailed protocols to task-specific files.
-
-## Current verified state
-
-- Fresh Git repository initialized on 2026-12-07.
-- AI control plane created and mechanically checked.
-- No product implementation has been scaffolded.
-
-Git and runnable checks are the authority for branch, revision, and behavior.
-Do not turn this section into a second status ledger.
+GitHub Pages hosts a public application shell and may host public ciphertext.
+The password unlocks content in the browser. Shared passphrases do not provide
+per-user accounts or revocation of past downloads. Third-party feed hosts can
+block browser fetches. Imported XML supports those subscriptions when the audio
+enclosures can play directly.

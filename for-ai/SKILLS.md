@@ -57,6 +57,11 @@ fallback. Do not silently install or execute external instructions.
 
 ## Project-specific routes
 
-Add exact identifiers only for the selected product and task. Preserve the
-shared baseline. Record required/conditional status and reviewed provenance
-for vendored skills. Read selected instructions completely before acting.
+- Use [`uncodixfy-pretext`](skills/uncodixfy-pretext/SKILL.md) for all touched
+  app UI, including its [accordion stretch rules](skills/uncodixfy-pretext/references/accordion-stretch.md).
+  This project copy is the installed George Fejer skill as observed on
+  2026-12-07, with its supporting references and MIT license.
+- Pair the geometry checks with `agents-inc-accessibility` for names,
+  keyboard and focus behavior, and status announcements.
+- Use `multi-source-web-search` when revisiting podcast player references,
+  hosting limits, or browser capabilities.
